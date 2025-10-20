@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+pydantic
+python-multipart
+PyMuPDF
+openai
+numpy
+python-dotenv

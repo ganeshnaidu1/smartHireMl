@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recruiter Portal - SmartHireML</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s ease;
+        }
+        input[type="text"]:focus, textarea:focus {
+            outline: none;
+            border-color: #764ba2;
+        }
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+        .btn-search {
+            width: 100%;
+            padding: 15px;
+            background: #764ba2;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-search:hover {
+            background: #633d8a;
+        }
+        .results {
+            margin-top: 40px;
+            display: none;
+        }
+        .results h2 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .candidate-card {
+            background: #f8f9ff;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+        .candidate-card:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transform: translateX(5px);
+        }
+        .candidate-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .candidate-name {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #333;
+        }
+        .match-score {
+            background: #667eea;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        .candidate-email {
+            color: #666;
+            margin-bottom: 10px;
+        }
+        .candidate-skills {
+            color: #555;
+            font-size: 0.9em;
+        }
+        .no-results {
+            text-align: center;
+            color: #999;
+            padding: 40px;
+        }
+        .back-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: #667eea;
+            text-decoration: none;
+        }
+        .back-link:hover {
+            text-decoration: underline;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>💼 Recruiter Portal</h1>
+        <p class="subtitle">Post a job and find the best matching candidates</p>
+        
+        <div class="form-group">
+            <label for="jobTitle">Job Title</label>
+            <input type="text" id="jobTitle" placeholder="e.g., Senior Python Developer">
+        </div>
+
+        <div class="form-group">
+            <label for="jobDescription">Job Description</label>
+            <textarea id="jobDescription" placeholder="Enter job requirements, skills needed, responsibilities, etc."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="jobSkills">Required Skills (comma-separated)</label>
+            <input type="text" id="jobSkills" placeholder="e.g., Python, FastAPI, Machine Learning, REST APIs">
+        </div>
+
+        <button class="btn-search" id="searchBtn">🔍 Find Matching Candidates</button>
+        
+        <div class="results" id="results">
+            <h2>Top Matching Candidates</h2>
+            <div id="candidateList"></div>
+        </div>
+        
+        <a href="/" class="back-link">← Back to Home</a>
+    </div>
+
+    <script>
+        const searchBtn = document.getElementById('searchBtn');
+        const results = document.getElementById('results');
+        const candidateList = document.getElementById('candidateList');
+
+        searchBtn.addEventListener('click', async function() {
+            const title = document.getElementById('jobTitle').value;
+            const description = document.getElementById('jobDescription').value;
+            const skills = document.getElementById('jobSkills').value.split(',').map(s => s.trim()).filter(s => s);
+
+            if (!title || !description) {
+                alert('Please fill in job title and description');
+                return;
+            }
+
+            searchBtn.disabled = true;
+            searchBtn.textContent = 'Searching...';
+            candidateList.innerHTML = '<div class="loading">🔍 Finding best matches...</div>';
+            results.style.display = 'block';
+
+            try {
+                // First, create the job
+                const jobResponse = await fetch('/api/v1/jobs/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        title: title,
+                        description: description,
+                        skills: skills
+                    })
+                });
+
+                if (!jobResponse.ok) throw new Error('Failed to create job');
+                
+                const job = await jobResponse.json();
+
+                // Then, get matches
+                const matchResponse = await fetch(`/api/v1/matches/${job.id}?top_k=10`);
+                
+                if (!matchResponse.ok) throw new Error('Failed to get matches');
+                
+                const matches = await matchResponse.json();
+
+                if (matches.length === 0) {
+                    candidateList.innerHTML = '<div class="no-results">No candidates found. Upload resumes first!</div>';
+                } else {
+                    candidateList.innerHTML = matches.map(match => `
+                        <div class="candidate-card">
+                            <div class="candidate-header">
+                                <div class="candidate-name">${match.candidate.name || 'Candidate #' + match.candidate.id}</div>
+                                <div class="match-score">${(match.score * 100).toFixed(1)}% Match</div>
+                            </div>
+                            <div class="candidate-email">📧 ${match.candidate.email || 'No email provided'}</div>
+                            <div class="candidate-skills">
+                                <strong>Skills:</strong> ${match.candidate.skills?.join(', ') || 'Skills extracted from resume'}
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                candidateList.innerHTML = '<div class="no-results">❌ Error: ' + error.message + '</div>';
+            } finally {
+                searchBtn.disabled = false;
+                searchBtn.textContent = '🔍 Find Matching Candidates';
+            }
+        });
+    </script>
+</body>
+</html>
